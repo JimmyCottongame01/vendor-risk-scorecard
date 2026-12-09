@@ -37,7 +37,8 @@ Most security work today is third-party risk, compliance, and governance. This p
 
 ## Limitations
 
-(coming soon)
+- Scores vendors, not specific companies. A company's actual vendor list is not public data.
+- Planned (stretch goal): aggregate scores across a user-supplied vendor list.
 
 ## Author
 
