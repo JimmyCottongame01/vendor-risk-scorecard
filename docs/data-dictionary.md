@@ -23,3 +23,25 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 | forensicTriage | Yes/No flag | Yes: 132, No: 1689. Meaning to confirm from CISA's schema |
 | notes | Free-text notes and reference links | |
 | cwes | Related CWE weakness identifiers | Format to check |
+
+## FIRST EPSS (Exploit Prediction Scoring System)
+
+**Source:** https://epss.cyentia.com/epss_scores-current.csv.gz
+
+**Downloaded:** 2026-12-11
+
+**Model version:** v2026.06.15
+
+**Score date:** 2026-12-11T12:00:20Z
+
+**Rows:** 425631
+
+**Raw file:** data/raw/epss_2026-12-11.csv.gz (not committed to git)
+
+**Format note:** The first line of the raw file is a comment holding the model version and score date. The loader skips it as data but keeps it as metadata.
+
+| Field | Description | Notes |
+|---|---|---|
+| cve | CVE identifier | Unique per row (tested). Join key to KEV cveID |
+| epss | Estimated probability of exploitation activity, 0 to 1 | Recomputed daily, so it changes over time |
+| percentile | Share of scored CVEs at or below this score, 0 to 1 | |
