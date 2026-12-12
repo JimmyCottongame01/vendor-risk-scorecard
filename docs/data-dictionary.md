@@ -45,3 +45,18 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 | cve | CVE identifier | Unique per row (tested). Join key to KEV cveID |
 | epss | Estimated probability of exploitation activity, 0 to 1 | Recomputed daily, so it changes over time |
 | percentile | Share of scored CVEs at or below this score, 0 to 1 | |
+
+## Derived table: KEV joined with EPSS
+
+**Built by:** src/join_kev_epss.py
+
+**Saved as:** data/interim/kev_epss.parquet (not committed to git; rebuild from raw files)
+
+**Method:** Left join of KEV to EPSS on KEV cveID = EPSS cve. Every KEV row is kept, and each gets its EPSS score and percentile when one exists.
+
+**Result on the 2026-12-09 KEV snapshot and 2026-12-11 EPSS snapshot:** 1821 rows in, 1821 rows out; all 1821 KEV entries matched an EPSS score.
+
+**Columns:** All KEV columns, plus epss and percentile (the EPSS cve column also carries over, so 15 columns total).
+
+**Tests:** The join must keep every KEV row, and at least 99 percent of KEV entries must have an EPSS score.
+
