@@ -85,3 +85,30 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 - Some records have no configurations section (seen on a newly published record with status Deferred), so parsing must not assume it exists.
 - Some records name the vendor and product as free text in the affected section; vendor names are not standardized.
 - The scoring systems under metrics differ by record (seen: cvssMetricV40, cvssMetricV31, ssvcV203).
+
+## Parsed NVD table (derived)
+
+**Source:** built from the raw NVD pages by `src/parse_nvd.py`. One row per CVE. Saved to `data/interim/nvd.parquet` (not committed, rebuild with the script).
+
+**Rows:** 445,469, matching the downloaded total.
+
+| Field | Description |
+|---|---|
+| cve_id | CVE identifier, unique |
+| published | When NVD published the record |
+| last_modified | When the record last changed |
+| status | NVD processing status (for example Deferred) |
+| description | English description text |
+| cvss_version | Which scoring entry was used, as the NVD key name (for example cvssMetricV31). Newest version first |
+| cvss_score | Base score, 0 to 10 |
+| cvss_severity | NONE, LOW, MEDIUM, HIGH or CRITICAL |
+| cwes | List of weakness IDs (for example CWE-94) |
+| vendor_products | List of vendor:product pairs from CPE entries marked vulnerable |
+
+**Coverage (checked 2026-12-15):** 94% have a score, 93% have a CWE, 74% have a vendor:product.
+
+**Known limitations:**
+
+- One score is kept per record: the newest version, with a Primary entry preferred over a Secondary one. A Secondary score comes from a source other than NVD.
+- Vendor names are raw from the CPE data and not yet normalized, so one vendor can appear under several spellings.
+- About 26% of records have no vendor:product. Likely newer records still awaiting analysis (to confirm). Some may carry free-text `affected` data that is not used yet.
