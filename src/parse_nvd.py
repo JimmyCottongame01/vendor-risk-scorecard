@@ -19,7 +19,7 @@ def pick_score(metrics):
             continue
         entries = sorted(entries, key=lambda e: e.get("type") != "Primary")
         data = entries[0].get("cvssData", {})
-        severity = data.get("baseSEverity") or entries[0].get("baseSeverity")
+        severity = data.get("baseSeverity") or entries[0].get("baseSeverity")
         return key, data.get("baseScore"), severity
     return None, None, None
 
