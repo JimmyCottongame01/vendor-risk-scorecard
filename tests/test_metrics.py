@@ -41,3 +41,13 @@ def test_kev_total_matches_vendor_cve_table(metrics):
 def test_days_to_kev_only_when_post_launch_kev_exists(metrics):
     none = metrics[metrics["kev_since_launch"] == 0]
     assert none["median_days_to_kev"].isna().all()
+
+
+def test_percentiles_only_for_scored_vendors():
+    import pandas as pd
+    m = pd.read_parquet("data/processed/vendor_metrics.parquet")
+    scored = m["tier"] == "scored"
+    for col in["exploited_share_pct", "high_crit_share_pct", "median_days_to_kev_pct"]:
+        assert m.loc[~scored, col].isna().all()
+        assert m[col].dropna().between(0, 100).all()
+    assert m.loc[scored, "exploited_share_pct"].notna().all()
