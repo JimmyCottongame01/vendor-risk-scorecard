@@ -2,7 +2,7 @@
 import pandas as pd
 
 
-from vendors import load_aliases, vendors_of
+from vendors import canonical_vendor, load_aliases, vendors_of
 
 
 
@@ -13,7 +13,9 @@ def build_vendor_cves(nvd, kev, aliases):
     unattributed = int((nvd["vendor"].map(len) == 0).sum())
     keep = ["cve_id", "vendor", "published", "cvss_score", "cvss_severity"]
     table = nvd[keep].explode("vendor").dropna(subset=["vendor"])
-    flags = kev[["cveID", "dateAdded", "knownRansomwareCampaignUse"]].rename(
+    owners = kev["vendorProject"].map(lambda x: canonical_vendor(x, aliases))
+    kev = kev.assign(kev_owner=owners)
+    flags = kev[["cveID", "dateAdded", "knownRansomwareCampaignUse", "kev_owner"]].rename(
         columns={
             "cveID": "cve_id",
             "dateAdded": "kev_date_added",
@@ -22,6 +24,7 @@ def build_vendor_cves(nvd, kev, aliases):
     )
     table = table.merge(flags, on="cve_id", how="left")
     table["in_kev"] = table["kev_date_added"].notna()
+    table["direct"] = table["in_kev"] & (table["vendor"] == table["kev_owner"])
     return table, unattributed
 
 
