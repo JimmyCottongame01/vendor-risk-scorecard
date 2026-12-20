@@ -112,3 +112,66 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 - One score is kept per record: the newest version, with a Primary entry preferred over a Secondary one. A Secondary score comes from a source other than NVD.
 - Vendor names are raw from the CPE data and not yet normalized, so one vendor can appear under several spellings.
 - About 26% of records have no vendor:product. Likely newer records still awaiting analysis (to confirm). Some may carry free-text `affected` data that is not used yet.
+
+## Vendor alias table (hand-built)
+
+**Source:** `data/vendor_aliases.csv`, written by hand and committed. Two columns, `alias` and `canonical`, 23 rows.
+
+**How it works:** Vendor names are first cleaned by `vendor_key` (lowercase, accents removed, letters and digits only). A cleaned name that matches an alias is replaced by its canonical vendor. This is applied to both the KEV vendor names and the NVD (CPE) vendor names.
+
+**How the aliases were chosen:** By comparing KEV vendor names with the CPE vendors on the same CVE. A plain lowercase key matched 85.7% of KEV rows, dropping spaces and punctuation raised it to 90.7%, and the alias table raised it to 94.9%.
+
+**Deliberately not merged:** Parent and acquired brands (Broadcom and VMware, Meta Platforms and WhatsApp, Progress and Telerik, TeleMessage and Smarsh, Hitachi Vantara and Hitachi) stay separate. WordPress plugins, OpenPLC and PEAR have no alias.
+
+**Rules:**
+
+- A CPE vendor of `-` means unspecified and is treated as no vendor (12 CVEs).
+- A CVE counts once for every vendor with a vulnerable product listed, including vendors that bundle someone else's software.
+
+## CVE-vendor table (derived)
+
+**Source:** built by `src/build_vendor_cves.py`. One row per CVE and vendor. Saved to `data/processed/vendor_cves.parquet` (not committed, rebuild with the script).
+
+**Size:** 371,110 rows, 36,210 vendors. 116,019 CVEs have no vendor and are left out and reported. 2,656 rows are KEV, because the 1,821 KEV CVEs include some that touch more than one vendor.
+
+| Field | Description |
+|---|---|
+| cve_id | CVE identifier |
+| vendor | Cleaned canonical vendor key |
+| published | When NVD published the record |
+| cvss_score | Base score, 0 to 10 |
+| cvss_severity | NONE, LOW, MEDIUM, HIGH or CRITICAL |
+| kev_date_added | Date CISA added it to KEV, blank if not in KEV |
+| ransomware | KEV ransomware field, Known or Unknown, blank if not in KEV |
+| in_kev | True if the CVE is in KEV |
+| kev_owner | The vendor KEV names for the CVE, cleaned the same way |
+| direct | True if in KEV and this vendor is the KEV owner, False means inherited |
+
+## Vendor metrics table (derived)
+
+**Source:** built by `src/vendor_metrics.py` from the CVE-vendor table. One row per vendor. Saved to `data/processed/vendor_metrics.parquet`.
+
+**Tiers:** A vendor with 20 or more CVEs is `scored` (1,510 vendors) and its rates are reported. A vendor with fewer is `limited history` (34,700 vendors) and is listed with its counts but not rated or ranked. The cutoff (`MIN_CVES = 20`) was chosen from the data. Vendors with at least this many CVEs: 5 gives 6,032, 10 gives 3,004, 20 gives 1,510, 50 gives 580, 100 gives 303 and 500 gives 64. Only 415 vendors have any KEV CVE.
+
+| Field | Description |
+|---|---|
+| vendor | Cleaned canonical vendor key |
+| cves | Distinct CVEs credited to the vendor |
+| kev | How many of those are in KEV |
+| direct_kev | KEV CVEs where KEV names this vendor as the owner, the rest are inherited |
+| ransomware_kev | KEV CVEs with known ransomware use |
+| scored_cves | CVEs that have a CVSS score |
+| high_crit | CVEs rated HIGH or CRITICAL |
+| kev_since_launch | KEV CVEs published on or after 2021-11-03 |
+| median_days_to_kev | Median days from NVD publication to KEV listing, only for CVEs published since the KEV launch |
+| exploited_share | kev divided by cves |
+| high_crit_share | high_crit divided by scored_cves |
+| tier | scored or limited history |
+
+**Known limitations:**
+
+- No single risk score is produced. The table reports facts and the customer decides what matters to them.
+- Days to KEV measures time to listing, not first exploitation. KEV started on 2021-11-03 and loaded older CVEs on day one, so those are left out of the median. Dates are compared as calendar days. Same-day listings are 0, and some values may be negative (to confirm why).
+- Read each median together with `kev_since_launch`. A median built from a few CVEs is unreliable.
+- A vendor with few CVEs may simply be less studied, so low numbers are not evidence of safety.
+- Vendors that bundle other vendors' software, such as Linux distributions, receive credit for those flaws. `direct_kev` separates what they own from what they inherit.
