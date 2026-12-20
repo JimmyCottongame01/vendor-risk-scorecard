@@ -167,11 +167,16 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 | exploited_share | kev divided by cves |
 | high_crit_share | high_crit divided by scored_cves |
 | tier | scored or limited history |
+| exploited_share_pct | Percentile of exploited_share among scored vendors only (0 to 100). Higher means a larger exploited share. Blank for limited history |
+| high_crit_share_pct | Percentile of high_crit_share among scored vendors only (0 to 100). Higher means a larger HIGH or CRITICAL share. Blank for limited history |
+| median_days_to_kev_pct | Percentile of median_days_to_kev among scored vendors only (0 to 100). Higher means SLOWER listing. Blank for limited history and for vendors with no median |
+
+**Percentiles:** The three `_pct` columns show where a scored vendor sits among the other scored vendors on one metric. They are context only, with no weights and no combined score. Vendors with equal values share one percentile. Most scored vendors have no KEV CVEs at all, so they tie on `exploited_share_pct`, and any vendor with even a few exploited CVEs lands well above that group. A high percentile on `exploited_share` mostly means "has had exploited flaws", so read it next to the raw counts.
 
 **Known limitations:**
 
 - No single risk score is produced. The table reports facts and the customer decides what matters to them.
-- Days to KEV measures time to listing, not first exploitation. KEV started on 2021-11-03 and loaded older CVEs on day one, so those are left out of the median. Dates are compared as calendar days. Same-day listings are 0, and some values may be negative (to confirm why).
+- Days to KEV measures time to listing, not first exploitation. KEV started on 2021-11-03 and loaded older CVEs on day one, so those are left out of the median. Dates are compared as calendar days. Same-day listings are 0, A negative value means CISA listed the CVE in KEV before NVD published its record (as of this build, one CVE, for Gitea, at -1 day).
 - Read each median together with `kev_since_launch`. A median built from a few CVEs is unreliable.
 - A vendor with few CVEs may simply be less studied, so low numbers are not evidence of safety.
 - Vendors that bundle other vendors' software, such as Linux distributions, receive credit for those flaws. `direct_kev` separates what they own from what they inherit.
