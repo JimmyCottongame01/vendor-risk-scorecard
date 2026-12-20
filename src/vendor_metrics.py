@@ -3,18 +3,20 @@ import pandas as pd
 
 
 MIN_CVES = 20
-
+LAUNCH = pd.Timestamp("2021-11-03", tz="UTC")
 
 
 def vendor_metrics(table):
     """Return one row per vendor with counts, rates and a reporting tier."""
     t = table.copy()
-    published = pd.to_datetime(t["published"], errors="coerce", utc=True)
-    added = pd.to_datetime(t["kev_date_added"], errors="coerce", utc=True)
-    t["days_to_kev"] = (added - published).dt.days
+    published = pd.to_datetime(t["published"], errors="coerce", utc=True).dt.normalize()
+    added = pd.to_datetime(t["kev_date_added"], errors="coerce", utc=True).dt.normalize()
+    days = (added - published).dt.days
+    t["days_to_kev"] = days.where(published >= LAUNCH)
     t["high_crit"] = t["cvss_severity"].isin(["HIGH", "CRITICAL"])
     t["has_score"] = t["cvss_score"].notna()
     t["ransom"] = t["in_kev"] & (t["ransomware"] == "Known")
+    t["kev_since_launch"] = t["in_kev"] & (published >= LAUNCH)
     g = t.groupby("vendor").agg(
         cves=("cve_id", "nunique"),
         kev=("in_kev", "sum"),
@@ -22,6 +24,7 @@ def vendor_metrics(table):
         ransomware_kev=("ransom", "sum"),
         scored_cves=("has_score", "sum"),
         high_crit=("high_crit", "sum"),
+        kev_since_launch=("kev_since_launch", "sum"),
         median_days_to_kev=("days_to_kev", "median"),
     )
     g["exploited_share"] = g["kev"] / g["cves"]
