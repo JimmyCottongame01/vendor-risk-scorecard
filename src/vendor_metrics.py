@@ -31,6 +31,9 @@ def vendor_metrics(table):
     g["high_crit_share"] = g["high_crit"] / g["scored_cves"]
     g["tier"] = "limited history"
     g.loc[g["cves"] >= MIN_CVES, "tier"] = "scored"
+    scored = g["tier"] == "scored"
+    for col in ["exploited_share", "high_crit_share", "median_days_to_kev"]:
+        g[col + "_pct"] = g.loc[scored, col].rank(pct=True) * 100
     return g.reset_index()
 
 
