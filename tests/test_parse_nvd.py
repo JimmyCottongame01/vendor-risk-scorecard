@@ -56,3 +56,14 @@ def test_cwe_coverage(nvd):
 
 def test_vendor_coverage(nvd):
     assert (nvd["vendor_products"].map(len) > 0).mean() >= 0.70
+
+
+
+def test_severity_present_wherever_score_exists(nvd):
+    scored = nvd[nvd["cvss_score"].notna()]
+    assert scored["cvss_severity"].notna().all()
+
+
+
+def test_critical_severity_exists(nvd):
+    assert (nvd["cvss_severity"] == "CRITICAL").sum() > 1000
