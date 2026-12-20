@@ -7,3 +7,6 @@ data/raw/*
 data/interim/*
 !data/raw/.gitkeep
 !data/interim/.gitkeep
+
+# rebuildable intermediate table
+data/processed/vendor_cves.parquet
