@@ -46,6 +46,61 @@ function nth(p) {
   const n = Math.round(p), s = ["th", "st", "nd", "rd"], v = n % 100;
   return n + (s[(v - 20) % 10] || s[v] || s[0]) + " percentile";
 }
+const coverage = {};
+fetch("data/coverage.json").then(r => r.json()).then(list => {
+  list.forEach(r => { coverage[r.month] = r; });
+});
+
+const SVGNS = "http://www.w3.org/2000/svg";
+
+function svgEl(name, attrs) {
+  const e = document.createElementNS(SVGNS, name);
+  for (const k in attrs) e.setAttribute(k, attrs[k]);
+  return e;
+}
+
+function monthList() {
+  const out = [];
+  for (let y = 2016; y <= 2026; y++)
+    for (let m = 1; m <= 12; m++) out.push(y + "-" + String(m).padStart(2, "0"));
+  return out;
+}
+
+function drawChart(monthly, box, field, color) {
+  if (monthly.length === 0) {
+    const p = document.createElement("p");
+    p.textContent = "No CVEs since 2016 in this data.";
+    box.appendChild(p);
+    return;
+  }
+  const months = monthList();
+  const byMonth = {};
+  monthly.forEach(r => { byMonth[r.month] = r; });
+  const counts = months.map(mo => (byMonth[mo] ? byMonth[mo][field] : 0));
+  const W = 1080, H = 260, L = 40, B = 24, T = 10;
+  const top = Math.max(...counts, 1);
+  const bw = (W - L) / months.length;
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: "100%" });
+  counts.forEach((c, i) => {
+    if (coverage[months[i]] && coverage[months[i]].incomplete) {
+      svg.appendChild(svgEl("rect", { x: L + i * bw, y: T, width: bw, height: H - B - T, fill: "#e6e1d3" }));
+    }
+    const h = (c / top) * (H - B - T);
+    svg.appendChild(svgEl("rect", { x: L + i * bw, y: H - B - h, width: bw - 1, height: h, fill: color }));
+    if (months[i].endsWith("-01")) {
+      const t = svgEl("text", { x: L + i * bw, y: H - 8, "font-size": 11 });
+      t.textContent = months[i].slice(0, 4);
+      svg.appendChild(t);
+    }
+  });
+  const yl = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
+  yl.textContent = top;
+  svg.appendChild(yl);
+  box.appendChild(svg);
+  const cnote = document.createElement("p");
+  cnote.textContent = "Shaded months: NVD had vendor data for fewer than 45% of that month's CVEs, so counts for those months are understated.";
+  box.appendChild(cnote);
+}
 
 async function show(v) {
   matches.innerHTML = "";
@@ -81,6 +136,14 @@ async function show(v) {
   const note = document.createElement("p");
   note.textContent = "Percentiles compare this vendor with the other scored vendors (20 or more CVEs). They are context only, not a score.";
   box.appendChild(note);
+  const ch = document.createElement("h3");
+  ch.textContent = "CVEs published per month";
+  box.appendChild(ch);
+    drawChart(d.monthly, box, "cves", "#4a7ab5");
+  const kh = document.createElement("h3");
+  kh.textContent = "Of those, CVEs now in KEV, by month published";
+  box.appendChild(kh);
+  drawChart(d.monthly, box, "kev", "#c0602a");
 }
 </script>
 </body>
