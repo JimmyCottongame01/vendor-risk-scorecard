@@ -4,6 +4,8 @@ A BitSight-style risk scorecard for software vendors, built from public vulnerab
 
 **Status:** In progress (started Dec 2026)
 
+**Live dashboard:** https://jimmycottongame01.github.io/vendor-risk-scorecard/
+
 ## Why this exists
 
 Most security work today is third-party risk, compliance, and governance. This project asks two questions. Which software vendors carry the most real-world risks? Can public data show it?
