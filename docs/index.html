@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Vendor Risk Scorecard</title>
+<style>
+  body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
+  input { font-size: 1rem; padding: .5rem; width: 100%; box-sizing: border-box; }
+  #matches div { padding: .4rem; cursor: pointer; border-bottom: 1px solid #ddd; }
+  #matches div:hover { background: #eef; }
+  table { border-collapse: collapse; margin-top: 1rem; }
+  td, th { border: 1px solid #ccc; padding: .3rem .6rem; text-align: left; }
+  td:first-child { font-weight: 600; }
+</style>
+</head>
+<body>
+<h1>Vendor Risk Scorecard</h1>
+<input id="search" placeholder="Search for a vendor, for example microsoft" autocomplete="off">
+<div id="matches"></div>
+<div id="profile"></div>
+<script>
+let index = [];
+fetch("data/index.json").then(r => r.json()).then(d => { index = d; });
+
+const search = document.getElementById("search");
+const matches = document.getElementById("matches");
+
+search.addEventListener("input", () => {
+  const q = search.value.trim().toLowerCase();
+  matches.innerHTML = "";
+  if (q.length < 2) return;
+  index.filter(v => v.vendor.includes(q)).sort((a, b) => b.cves - a.cves).slice(0, 10)
+    .forEach(v => {
+      const div = document.createElement("div");
+      div.textContent = v.vendor + "  (" + v.cves + " CVEs, " + v.kev + " in KEV, " + v.tier + ")";
+      div.onclick = () => show(v);
+      matches.appendChild(div);
+    });
+});
+
+const fmt = n => (n === null ? "n/a" : Number(n).toLocaleString("en-US"));
+const pct = x => (x === null ? "n/a" : (x * 100).toFixed(1) + "%");
+
+function nth(p) {
+  if (p === null) return "n/a";
+  const n = Math.round(p), s = ["th", "st", "nd", "rd"], v = n % 100;
+  return n + (s[(v - 20) % 10] || s[v] || s[0]) + " percentile";
+}
+
+async function show(v) {
+  matches.innerHTML = "";
+  const box = document.getElementById("profile");
+  box.replaceChildren();
+  if (v.tier !== "scored") {
+    box.textContent = v.vendor + ": limited history (" + v.cves + " CVEs, " + v.kev + " in KEV). Counts only, no rates or ranking.";
+    return;
+  }
+  const d = await (await fetch("data/vendors/" + v.vendor + ".json")).json();
+  const m = d.metrics;
+  const days = m.median_days_to_kev === null
+    ? "n/a"
+    : m.median_days_to_kev + " days (" + nth(m.median_days_to_kev_pct) + ", higher is slower; based on " + fmt(m.kev_since_launch) + " CVEs since Nov 2021)";
+  const rows = [
+    ["CVEs on record", fmt(m.cves)],
+    ["In CISA's exploited list (KEV)", fmt(m.kev) + " (" + fmt(m.direct_kev) + " in its own products, " + fmt(m.kev - m.direct_kev) + " inherited)"],
+    ["Linked to ransomware", fmt(m.ransomware_kev)],
+    ["Share of CVEs that are exploited", pct(m.exploited_share) + " (" + nth(m.exploited_share_pct) + " among scored vendors)"],
+    ["Share rated high or critical", pct(m.high_crit_share) + " (" + nth(m.high_crit_share_pct) + " among scored vendors)"],
+    ["Median time from publication to KEV listing", days],
+  ];
+  const h = document.createElement("h2");
+  h.textContent = v.vendor;
+  box.appendChild(h);
+  const t = document.createElement("table");
+  rows.forEach(([k, val]) => {
+    const tr = t.insertRow();
+    tr.insertCell().textContent = k;
+    tr.insertCell().textContent = val;
+  });
+  box.appendChild(t);
+  const note = document.createElement("p");
+  note.textContent = "Percentiles compare this vendor with the other scored vendors (20 or more CVEs). They are context only, not a score.";
+  box.appendChild(note);
+}
+</script>
+</body>
+</html>
