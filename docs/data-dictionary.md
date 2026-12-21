@@ -217,10 +217,80 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 | own | Microsoft own-product CVEs in that month's Patch Tuesday document. Blank for 2016-02 and 2016-03 (no data, not zero) |
 | nvd_all_x | nvd_all as a multiple of its 2025 monthly average (1.0 is a typical 2025 month) |
 | own_x | own as a multiple of its 2025 monthly average |
+| azure_linux | Azure Linux (formerly CBL Mariner) CVEs in that month's Patch Tuesday document. Blank for 2016-02 and 2016-03 (no data, not zero). A snapshot as of 2026-12-21 (see the MSRC section) |
+| azure_linux_x | azure_linux as a multiple of its 2025 monthly average |
 
 **Known limitations:**
 
-- The NVD table was pulled in December 2026, so the December 2026 NVD count is partial and should not be compared with the other months.
+- NVD was pulled on December 11, 2026, so the December 2026 NVD count covers only the first part of the month and should not be compared with the other months.
+- The multiples are rounded to two decimals, and each series is compared with its own 2025 average, not with the other series.
 - nvd_all includes Microsoft's own CVEs (about 13% of October 2026), so the two series overlap.
 - The two columns use different month definitions: NVD's publish month and Microsoft's document month. For own CVEs these match about 94% of the time.
 - The table shows timing and size. It cannot show why volume changed, so any claim about cause (for example AI-assisted discovery) is an interpretation and not a result.
+
+## Vendor monthly table (derived)
+
+**Source:** built by `src/vendor_monthly.py` from the CVE-vendor table and the vendor metrics. Saved to `data/interim/vendor_monthly.parquet` (not committed; the script rebuilds it). One row per scored vendor per month in which it had at least one CVE, from January 2016. Months with no CVEs have no row, and the dashboard shows them as zero.
+
+| Field | Description |
+|---|---|
+| vendor | Vendor key |
+| month | Calendar month (YYYY-MM) of the CVE's NVD publish date |
+| cves | Distinct CVEs published that month with this vendor credited |
+| kev | Of those, how many are in KEV today. Counted by the month the CVE was published, not the month CISA listed it, so CISA's November 2021 backfill does not appear as a spike |
+
+**Known limitations:**
+
+- 1,407 of the 1,510 scored vendors appear. The other 103 have no CVEs since 2016 in this data, and their profiles say so.
+- Recent months have had little time to reach KEV, so kev runs low for them.
+- Months where NVD attached vendor data to few of its CVEs (see the coverage table) understate cves.
+
+## Data coverage table (derived)
+
+**Source:** built by `src/vendor_monthly.py` from the NVD table and the CVE-vendor table. Saved to `data/processed/vendor_data_coverage.csv`. One row per month, January 2016 through December 2026.
+
+| Field | Description |
+|---|---|
+| month | Calendar month (YYYY-MM) of the NVD publish date |
+| nvd_cves | CVEs NVD published that month, all vendors |
+| with_vendor | Of those, how many have a vendor in our CVE-vendor table |
+| share | with_vendor divided by nvd_cves |
+| incomplete | True when share is below 0.45. The dashboard shades these months |
+
+**Known limitations:**
+
+- Months flagged incomplete: May 2017 and August through December 2026.
+- From August 2026 the share fell from about half or more through July to 0.07 in December. From March to October 2026, with_vendor stayed roughly flat at 4,000 to 5,500 a month while NVD's total about tripled. We have not established why. One possible explanation is that NVD added vendor details to new CVEs more slowly than they arrived, which we have not tested.
+- May 2017 is flagged because a bulk batch of about 4,155 CVEs was published that month and only 1,010 of them have a vendor. The vendor-attributed count itself looks normal, so the flag over-warns for that month.
+- December 2026 is also a partial month, because NVD was pulled on December 11.
+- The threshold of 0.45 is a judgment call. The dashboard never scales counts up to make up for the gap.
+
+## Top CVEs table (derived)
+
+**Source:** built by `src/vendor_top_cves.py` from the CVE-vendor table, the NVD table and the vendor metrics. Saved to `data/interim/vendor_top_cves.parquet` (not committed). Up to 10 CVEs for each scored vendor (15,100 rows for 1,510 vendors).
+
+| Field | Description |
+|---|---|
+| vendor | Vendor key |
+| cve_id | CVE ID |
+| published | NVD publish date and time |
+| cvss_score | CVSS base score from NVD. Blank if NVD gives none |
+| cvss_severity | NVD's severity label for that score |
+| in_kev | True if the CVE is in the CISA KEV list |
+| description | NVD's description, cut to 240 characters |
+
+**Ordering:** exploited (in KEV) first, then highest CVSS score, then newest. A CVE with no score sorts after those with one. "Top" means this ordering and is not a risk judgment.
+
+## Dashboard data files (`docs/data/`)
+
+**Source:** written by `src/export_dashboard_data.py`. These files are committed so the page works without rebuilding anything (about 13 MB in all). Missing values are written as `null`.
+
+| File | Contents |
+|---|---|
+| index.json | Every vendor (36,210): vendor, tier, cves, kev. Used by the search box |
+| vendors/`<vendor>`.json | One file per scored vendor (1,510): its metrics row, its monthly counts and its top CVEs |
+| coverage.json | The data coverage table |
+| volume.json | The volume comparison table |
+| compare.json | For six attributes (cves, kev, ransomware_kev, exploited_share, high_crit_share, median_days_to_kev), every scored vendor with a value, as vendor, value and rank, in rank order |
+
+**Ranks:** rank 1 is the highest value, which for median_days_to_kev means the slowest. Vendors that tie share a rank and the next rank skips ahead. A vendor with no value for an attribute (for example no median days to KEV) is left out of that attribute's list. Ranks are context only and are not a score.
