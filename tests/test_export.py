@@ -36,3 +36,20 @@ def test_microsoft_file_has_the_expected_shape():
     assert d["metrics"]["kev"] == 410
     assert d["monthly"][0]["month"] == "2016-01"
     assert len(d["top"]) <= 10
+
+
+def test_compare_lists_are_ranked_highest_first():
+    c = json.loads((DATA / "compare.json").read_text())
+    scored = _metrics()
+    scored = scored[scored["tier"] == "scored"]
+    for col, rows in c.items():
+        assert len(rows) == len(scored.dropna(subset=[col]))
+        assert rows[0]["rank"] == 1
+        values = [r["value"] for r in rows]
+        assert values == sorted(values, reverse=True)
+    ms = [r for r in c["cves"] if r["vendor"] == "microsoft"][0]
+    assert ms["value"] == 19112
+    rows = c["median_days_to_kev"]
+    values = [r["value"] for r in rows]
+    for r in (rows[0], rows[len(rows) // 2], rows[-1]):
+        assert r["rank"] == 1 + sum(v > r["value"] for v in values)

@@ -31,6 +31,19 @@ def export(metrics, monthly, top):
         write_json(OUT / "vendors" / f"{v}.json", payload)
     return len(scored)
 
+RANKED = ["cves", "kev", "ransomware_kev", "exploited_share", "high_crit_share", "median_days_to_kev"]
+
+
+def compare(metrics):
+    scored = metrics[metrics["tier"] == "scored"]
+    out = {}
+    for col in RANKED:
+        have = scored.dropna(subset=[col])
+        ranks = have[col].rank(method="min", ascending=False).astype(int)
+        rows = pd.DataFrame({"vendor": have["vendor"], "value": have[col], "rank": ranks})
+        out[col] = records(rows.sort_values(["rank", "vendor"]))
+    return out
+
 
 if __name__ == "__main__":
     metrics = pd.read_parquet("data/processed/vendor_metrics.parquet")
@@ -39,4 +52,5 @@ if __name__ == "__main__":
     n = export(metrics, monthly, top)
     write_json(OUT / "coverage.json", records(pd.read_csv("data/processed/vendor_data_coverage.csv")))
     write_json(OUT / "volume.json", records(pd.read_csv("data/processed/volume_comparison.csv")))
+    write_json(OUT / "compare.json", compare(metrics))
     print(n, "vendor files;", len(metrics), "vendors in the search index")

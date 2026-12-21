@@ -161,6 +161,95 @@ function drawTop(top, box) {
   box.appendChild(t);
 }
 
+const compare = {};
+fetch("data/compare.json").then(r => r.json()).then(c => { Object.assign(compare, c); });
+
+function rankOf(col, vendor) {
+  const rows = compare[col];
+  if (!rows) return "";
+  const hit = rows.find(r => r.vendor === vendor);
+  return hit ? "rank " + fmt(hit.rank) + " of " + fmt(rows.length) : "not ranked";
+}
+
+const ATTRS = [
+  ["cves", "CVEs on record"],
+  ["kev", "CVEs in KEV"],
+  ["ransomware_kev", "KEV CVEs linked to ransomware"],
+  ["exploited_share", "Share of CVEs that are exploited"],
+  ["high_crit_share", "Share rated high or critical"],
+  ["median_days_to_kev", "Median days from publication to KEV listing"],
+];
+
+function showValue(col, x) {
+  return col.endsWith("_share") ? pct(x) : fmt(x);
+}
+
+function drawCompare(vendor, box) {
+  const h = document.createElement("h3");
+  h.textContent = "Where this vendor sits";
+  box.appendChild(h);
+  const sel = document.createElement("select");
+  ATTRS.forEach(([col, label]) => {
+    const o = document.createElement("option");
+    o.value = col;
+    o.textContent = label;
+    sel.appendChild(o);
+  });
+  const out = document.createElement("div");
+  box.appendChild(sel);
+  box.appendChild(out);
+
+  const render = () => {
+    out.replaceChildren();
+    const col = sel.value;
+    const label = ATTRS.find(a => a[0] === col)[1];
+    const rows = compare[col];
+    if (!rows) {
+      out.textContent = "Comparison data is still loading. Pick the attribute again in a moment.";
+      return;
+    }
+    const n = rows.length;
+    const at = rows.findIndex(r => r.vendor === vendor);
+    const keep = new Set();
+    const add = (a, b) => { for (let i = Math.max(a, 0); i <= Math.min(b, n - 1); i++) keep.add(i); };
+    if (at === -1) {
+      add(0, 9);
+      add(n - 10, n - 1);
+      const p = document.createElement("p");
+      p.textContent = vendor + " is not ranked on this attribute (it has no value for it). Showing the top 10 and bottom 10 of " + fmt(n) + " ranked vendors.";
+      out.appendChild(p);
+    } else {
+      add(0, 0);
+      add(n - 1, n - 1);
+      add(at - 10, at + 10);
+    }
+    const t = document.createElement("table");
+    const head = t.insertRow();
+    ["Vendor", label].forEach(name => {
+      const th = document.createElement("th");
+      th.textContent = name;
+      head.appendChild(th);
+    });
+    let prev = -1;
+    [...keep].sort((a, b) => a - b).forEach(i => {
+      if (prev >= 0 && i > prev + 1) {
+        const g = t.insertRow().insertCell();
+        g.colSpan = 2;
+        g.textContent = "…";
+      }
+      const r = rows[i];
+      const tr = t.insertRow();
+      tr.insertCell().textContent = "#" + fmt(r.rank) + " " + r.vendor + (r.vendor === vendor ? " (selected)" : "");
+      tr.insertCell().textContent = showValue(col, r.value);
+      if (r.vendor === vendor) tr.style.background = "#fff3c4";
+      prev = i;
+    });
+    out.appendChild(t);
+  };
+  sel.addEventListener("change", render);
+  render();
+}
+
 async function show(v) {
   matches.innerHTML = "";
   const box = document.getElementById("profile");
@@ -173,13 +262,13 @@ async function show(v) {
   const m = d.metrics;
   const days = m.median_days_to_kev === null
     ? "n/a"
-    : m.median_days_to_kev + " days (" + nth(m.median_days_to_kev_pct) + ", higher is slower; based on " + fmt(m.kev_since_launch) + " CVEs since Nov 2021)";
+    : m.median_days_to_kev + " days (" + nth(m.median_days_to_kev_pct) + ", " + rankOf("median_days_to_kev", v.vendor) + "; higher is slower; based on " + fmt(m.kev_since_launch) + " CVEs since Nov 2021)";
   const rows = [
-    ["CVEs on record", fmt(m.cves)],
-    ["In CISA's exploited list (KEV)", fmt(m.kev) + " (" + fmt(m.direct_kev) + " in its own products, " + fmt(m.kev - m.direct_kev) + " inherited)"],
-    ["Linked to ransomware", fmt(m.ransomware_kev)],
-    ["Share of CVEs that are exploited", pct(m.exploited_share) + " (" + nth(m.exploited_share_pct) + " among scored vendors)"],
-    ["Share rated high or critical", pct(m.high_crit_share) + " (" + nth(m.high_crit_share_pct) + " among scored vendors)"],
+    ["CVEs on record", fmt(m.cves) + " (" + rankOf("cves", v.vendor) + ")"],
+    ["In CISA's exploited list (KEV)", fmt(m.kev) + " (" + fmt(m.direct_kev) + " in its own products, " + fmt(m.kev - m.direct_kev) + " inherited; " + rankOf("kev", v.vendor) + ")"],
+    ["Linked to ransomware", fmt(m.ransomware_kev) + " (" + rankOf("ransomware_kev", v.vendor) + ")"],
+    ["Share of CVEs that are exploited", pct(m.exploited_share) + " (" + nth(m.exploited_share_pct) + ", " + rankOf("exploited_share", v.vendor) + ")"],
+    ["Share rated high or critical", pct(m.high_crit_share) + " (" + nth(m.high_crit_share_pct) + ", " + rankOf("high_crit_share", v.vendor) + ")"],
     ["Median time from publication to KEV listing", days],
   ];
   const h = document.createElement("h2");
@@ -193,7 +282,7 @@ async function show(v) {
   });
   box.appendChild(t);
   const note = document.createElement("p");
-  note.textContent = "Percentiles compare this vendor with the other scored vendors (20 or more CVEs). They are context only, not a score.";
+  note.textContent = "Percentiles and ranks compare this vendor with the other scored vendors (20 or more CVEs). Rank 1 is the highest value. They are context only, not a score.";
   box.appendChild(note);
   const ch = document.createElement("h3");
   ch.textContent = "CVEs published per month";
@@ -204,6 +293,7 @@ async function show(v) {
   box.appendChild(kh);
   drawChart(d.monthly, box, "kev", "#c0602a");
   drawTop(d.top, box);
+  drawCompare(v.vendor, box);
 }
 </script>
 </body>
