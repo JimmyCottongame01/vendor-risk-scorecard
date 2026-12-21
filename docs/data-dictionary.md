@@ -205,3 +205,22 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 - 7 exact duplicate rows were removed (5 in 2026-09, 1 in 2022-08, 1 in 2025-08).
 - Two extra documents were left out on purpose: the December 2026 "Early Security Updates" release and a second May 2017 document. We have not yet checked whether the Early release contains CVEs that the regular December document lacks.
 - About 12% of the December 2026 own CVEs (234 of 2,010) were not yet in our NVD table when it was pulled, so cross-checks against NVD cover most but not all of them.
+
+## Volume comparison table (derived)
+
+**Source:** built by `src/volume_comparison.py` from the NVD table and the MSRC monthly table. One row per month, January 2016 through December 2026. Saved to `data/processed/volume_comparison.csv`.
+
+| Field | Description |
+|---|---|
+| month | Calendar month (YYYY-MM) |
+| nvd_all | CVEs that NVD published that month, all vendors |
+| own | Microsoft own-product CVEs in that month's Patch Tuesday document. Blank for 2016-02 and 2016-03 (no data, not zero) |
+| nvd_all_x | nvd_all as a multiple of its 2025 monthly average (1.0 is a typical 2025 month) |
+| own_x | own as a multiple of its 2025 monthly average |
+
+**Known limitations:**
+
+- The NVD table was pulled in December 2026, so the December 2026 NVD count is partial and should not be compared with the other months.
+- nvd_all includes Microsoft's own CVEs (about 13% of October 2026), so the two series overlap.
+- The two columns use different month definitions: NVD's publish month and Microsoft's document month. For own CVEs these match about 94% of the time.
+- The table shows timing and size. It cannot show why volume changed, so any claim about cause (for example AI-assisted discovery) is an interpretation and not a result.
