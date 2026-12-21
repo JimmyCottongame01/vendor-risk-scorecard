@@ -93,6 +93,17 @@ function drawChart(monthly, box, field, color) {
       svg.appendChild(t);
     }
   });
+  const pts = [];
+  for (let i = 5; i < counts.length; i++) {
+    const avg = counts.slice(i - 5, i + 1).reduce((a, b) => a + b, 0) / 6;
+    const x = L + i * bw + bw / 2;
+    const y = H - B - (avg / top) * (H - B - T);
+    pts.push(x + "," + y);
+  }
+  svg.appendChild(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: "#222", "stroke-width": 1.5 }));
+  const lab = svgEl("text", { x: L + 6, y: T + 12, "font-size": 11 });
+  lab.textContent = "line = 6-month average (this month and the 5 before it)";
+  svg.appendChild(lab);
   const yl = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
   yl.textContent = top;
   svg.appendChild(yl);
