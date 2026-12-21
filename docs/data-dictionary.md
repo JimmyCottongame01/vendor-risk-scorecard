@@ -180,3 +180,28 @@ https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.j
 - Read each median together with `kev_since_launch`. A median built from a few CVEs is unreliable.
 - A vendor with few CVEs may simply be less studied, so low numbers are not evidence of safety.
 - Vendors that bundle other vendors' software, such as Linux distributions, receive credit for those flaws. `direct_kev` separates what they own from what they inherit.
+
+## Microsoft Patch Tuesday documents (MSRC)
+
+**Source:** Microsoft Security Response Center CVRF API (v3.0, no key needed). `src/ingest_msrc.py` reads the release list, keeps the 130 regular "Month Year Security Updates" documents, saves each one to `data/raw/msrc/` (ignored by git, rebuildable), labels every record, and writes two tables: `data/interim/msrc_cves.parquet` (one row per CVE per month, ignored by git) and `data/processed/patch_tuesday_monthly.csv` (counts per month, committed).
+
+**Groups:** Each record gets one group based on its product list.
+
+| Group | Meaning |
+|---|---|
+| own | A CVE that affects at least one product that is not an Azure Linux or CBL-Mariner package |
+| azure_linux | A CVE whose products are all Azure Linux or CBL-Mariner packages. These are mostly flaws in open-source software that Microsoft's Linux ships, so they are inherited exposure. They are reported as their own series, never dropped or blended into own |
+| advisory | A record whose ID does not start with CVE- (for example ADV260002) |
+| no_products | A record that lists no products (rare) |
+
+**Monthly table fields (`patch_tuesday_monthly.csv`):** month (YYYY-MM), own, azure_linux, advisory, no_products, total.
+
+**Known limitations:**
+
+- February 2016 is missing: the API returned not-found for every spelling we tried. March 2016 exists but is an empty shell with no vulnerability records. Both are treated as no data, not as zero. The table has 130 months: January 2016, then April 2016 through December 2026.
+- The month is the month of the document. For own records, the document month matches NVD's publish month for 94% of CVEs that could be compared. For azure_linux it is 88%.
+- Azure Linux records appear even in documents for 2016 to 2018, long before the distribution existed (for example CVE-2016-6664 with a CBL Mariner 1.0 package). Microsoft added them to old documents later, so azure_linux counts are a snapshot taken on 2026-12-21 and may change if the data is pulled again. Read the azure_linux series as a different thing from own.
+- Record-level release dates in the documents are all a placeholder (0001-01-01) and are not used.
+- 7 exact duplicate rows were removed (5 in 2026-09, 1 in 2022-08, 1 in 2025-08).
+- Two extra documents were left out on purpose: the December 2026 "Early Security Updates" release and a second May 2017 document. We have not yet checked whether the Early release contains CVEs that the regular December document lacks.
+- About 12% of the December 2026 own CVEs (234 of 2,010) were not yet in our NVD table when it was pulled, so cross-checks against NVD cover most but not all of them.
