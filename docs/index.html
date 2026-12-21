@@ -11,6 +11,7 @@
   table { border-collapse: collapse; margin-top: 1rem; }
   td, th { border: 1px solid #ccc; padding: .3rem .6rem; text-align: left; }
   td:first-child { font-weight: 600; }
+  th { text-align: left; } td { vertical-align: top; }
 </style>
 </head>
 <body>
@@ -107,10 +108,57 @@ function drawChart(monthly, box, field, color) {
   const yl = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
   yl.textContent = top;
   svg.appendChild(yl);
+    const info = document.createElement("p");
+  info.textContent = "Move the mouse over the chart for monthly numbers.";
+  const what = field === "cves" ? "CVEs" : "in KEV";
+  const hl = svgEl("rect", { y: T, width: bw, height: H - B - T, fill: "none", stroke: "#222" });
+  hl.style.display = "none";
+  svg.appendChild(hl);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    const x = (e.clientX - r.left) * (W / r.width);
+    const i = Math.floor((x - L) / bw);
+    if (i < 0 || i >= months.length) { hl.style.display = "none"; return; }
+    hl.setAttribute("x", L + i * bw);
+    hl.style.display = "";
+    const c = coverage[months[i]];
+    let msg = months[i] + ": " + fmt(counts[i]) + " " + what;
+    if (c) msg += " (NVD vendor data for " + Math.round(c.share * 100) + "% of that month's CVEs" + (c.incomplete ? ", so this month is understated" : "") + ")";
+    info.textContent = msg;
+  });
+  svg.addEventListener("mouseleave", () => { hl.style.display = "none"; });
+  box.appendChild(info);
   box.appendChild(svg);
   const cnote = document.createElement("p");
   cnote.textContent = "Shaded months: NVD had vendor data for fewer than 45% of that month's CVEs, so counts for those months are understated.";
   box.appendChild(cnote);
+}
+
+function drawTop(top, box) {
+  const h = document.createElement("h3");
+  h.textContent = "Top 10 CVEs (exploited first, then severity, then newest)";
+  box.appendChild(h);
+  const t = document.createElement("table");
+  const head = t.insertRow();
+  ["CVE", "Published", "Severity", "In KEV", "Description"].forEach(name => {
+    const th = document.createElement("th");
+    th.textContent = name;
+    head.appendChild(th);
+  });
+  top.forEach(c => {
+    const tr = t.insertRow();
+    const a = document.createElement("a");
+    a.textContent = c.cve_id;
+    a.href = "https://nvd.nist.gov/vuln/detail/" + encodeURIComponent(c.cve_id);
+    a.target = "_blank";
+    a.rel = "noopener";
+    tr.insertCell().appendChild(a);
+    tr.insertCell().textContent = c.published === null ? "n/a" : c.published.slice(0, 10);
+    tr.insertCell().textContent = c.cvss_score === null ? "n/a" : c.cvss_severity + " " + c.cvss_score.toFixed(1);
+    tr.insertCell().textContent = c.in_kev ? "Yes" : "No";
+    tr.insertCell().textContent = c.description === null ? "" : c.description;
+  });
+  box.appendChild(t);
 }
 
 async function show(v) {
@@ -155,6 +203,7 @@ async function show(v) {
   kh.textContent = "Of those, CVEs now in KEV, by month published";
   box.appendChild(kh);
   drawChart(d.monthly, box, "kev", "#c0602a");
+  drawTop(d.top, box);
 }
 </script>
 </body>
