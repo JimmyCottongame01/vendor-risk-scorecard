@@ -10,7 +10,7 @@ def test_covers_2016_to_2026():
 
 def test_2025_is_the_baseline():
     t = volume_comparison()
-    base_year = t.loc["2025-01":"2025-12", ["nvd_all_x", "own_x"]].mean()
+    base_year = t.loc["2025-01":"2025-12", ["nvd_all_x", "own_x", "azure_linux_x"]].mean()
     assert abs(base_year - 1.0).max() < 0.05
 
 
@@ -24,3 +24,9 @@ def test_missing_months_stay_blank():
     t = volume_comparison()
     assert t.loc["2016-02", "own"] != t.loc["2016-02", "own"]
     assert t.loc["2016-03", "own"] != t.loc["2016-03", "own"]
+
+
+def test_azure_linux_column_matches_hand_check():
+    t = volume_comparison()
+    assert t.loc["2026-12", "azure_linux"] == 1752
+    assert t.loc["2016-02", "azure_linux"] != t.loc["2016-02", "azure_linux"]

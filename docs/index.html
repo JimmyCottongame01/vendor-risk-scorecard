@@ -18,6 +18,7 @@
 <h1>Vendor Risk Scorecard</h1>
 <input id="search" placeholder="Search for a vendor, for example microsoft" autocomplete="off">
 <div id="matches"></div>
+<div id="overview"></div>
 <div id="profile"></div>
 <script>
 let index = [];
@@ -250,8 +251,91 @@ function drawCompare(vendor, box) {
   render();
 }
 
+async function drawOverview() {
+  const box = document.getElementById("overview");
+  const rows = await (await fetch("data/volume.json")).json();
+  const h = document.createElement("h2");
+  h.textContent = "Microsoft vs everyone: monthly CVE volume";
+  box.appendChild(h);
+  const series = [
+    ["nvd_all", "nvd_all_x", "All vendors (NVD)", "#777777", null],
+    ["own", "own_x", "Microsoft, own products", "#4a7ab5", null],
+    ["azure_linux", "azure_linux_x", "Microsoft, Azure Linux (inherited)", "#c0602a", "6 3"],
+  ];
+  const W = 1080, H = 300, L = 40, B = 24, T = 10;
+  const top = Math.max(...rows.flatMap(r => series.map(s => r[s[1]] ?? 0)), 1);
+  const step = (W - L) / rows.length;
+  const X = i => L + i * step + step / 2;
+  const Y = v => H - B - (v / top) * (H - B - T);
+  const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: "100%" });
+
+  svg.appendChild(svgEl("line", { x1: L, x2: W, y1: Y(1), y2: Y(1), stroke: "#bbbbbb", "stroke-dasharray": "3 3" }));
+  const one = svgEl("text", { x: 0, y: Y(1) + 4, "font-size": 11 });
+  one.textContent = "1x";
+  svg.appendChild(one);
+  const topLabel = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
+  topLabel.textContent = Math.round(top) + "x";
+  svg.appendChild(topLabel);
+  rows.forEach((r, i) => {
+    if (r.month.endsWith("-01")) {
+      const t = svgEl("text", { x: L + i * step, y: H - 8, "font-size": 11 });
+      t.textContent = r.month.slice(0, 4);
+      svg.appendChild(t);
+    }
+  });
+
+  series.forEach(([cnt, mult, name, color, dash], k) => {
+    let pts = [];
+    const flush = () => {
+      if (pts.length > 1) {
+        const attrs = { points: pts.join(" "), fill: "none", stroke: color, "stroke-width": 2 };
+        if (dash) attrs["stroke-dasharray"] = dash;
+        svg.appendChild(svgEl("polyline", attrs));
+      }
+      pts = [];
+    };
+    rows.forEach((r, i) => {
+      if (r[mult] === null) flush();
+      else pts.push(X(i) + "," + Y(r[mult]));
+    });
+    flush();
+    const ly = T + 26 + k * 16;
+    const key = { x1: L + 8, x2: L + 32, y1: ly - 4, y2: ly - 4, stroke: color, "stroke-width": 2 };
+    if (dash) key["stroke-dasharray"] = dash;
+    svg.appendChild(svgEl("line", key));
+    const kt = svgEl("text", { x: L + 38, y: ly, "font-size": 12 });
+    kt.textContent = name;
+    svg.appendChild(kt);
+  });
+
+  const info = document.createElement("p");
+  info.textContent = "Move the mouse over the chart for monthly numbers.";
+  const hl = svgEl("rect", { y: T, width: step, height: H - B - T, fill: "none", stroke: "#222" });
+  hl.style.display = "none";
+  svg.appendChild(hl);
+  svg.addEventListener("mousemove", e => {
+    const r = svg.getBoundingClientRect();
+    const i = Math.floor(((e.clientX - r.left) * (W / r.width) - L) / step);
+    if (i < 0 || i >= rows.length) { hl.style.display = "none"; return; }
+    hl.setAttribute("x", L + i * step);
+    hl.style.display = "";
+    const row = rows[i];
+    info.textContent = row.month + ": " + series.map(s =>
+      s[2] + " " + (row[s[1]] === null ? "no data" : row[s[1]].toFixed(2) + "x (" + fmt(row[s[0]]) + " CVEs)")
+    ).join("; ") + (row.month === "2026-12" ? ". The all-vendor total for this month is partial." : "");
+  });
+  svg.addEventListener("mouseleave", () => { hl.style.display = "none"; });
+  box.appendChild(info);
+  box.appendChild(svg);
+
+  const note = document.createElement("p");
+  note.textContent = "Each line is monthly CVE volume as a multiple of that series' own 2025 monthly average (1x = an average 2025 month). December 2026 for all vendors is partial because the data was pulled before the month ended. Azure Linux flaws are mostly inherited from the software it packages, and that series is a snapshot as of 2026-12-21. February and March 2016 have no Microsoft data in the source.";
+  box.appendChild(note);
+}
+
 async function show(v) {
   matches.innerHTML = "";
+  document.getElementById("overview").hidden = true;
   const box = document.getElementById("profile");
   box.replaceChildren();
   if (v.tier !== "scored") {
@@ -295,6 +379,7 @@ async function show(v) {
   drawTop(d.top, box);
   drawCompare(v.vendor, box);
 }
+drawOverview();
 </script>
 </body>
 </html>
