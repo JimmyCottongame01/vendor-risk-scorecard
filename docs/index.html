@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Vendor Risk Scorecard</title>
 <style>
   body { font-family: system-ui, sans-serif; max-width: 900px; margin: 2rem auto; padding: 0 1rem; }
@@ -12,11 +13,15 @@
   td, th { border: 1px solid #ccc; padding: .3rem .6rem; text-align: left; }
   td:first-child { font-weight: 600; }
   th { text-align: left; } td { vertical-align: top; }
+input { font-size: 1.25rem; padding: .8rem; border: 2px solid #333; border-radius: 6px; } input::placeholder { color: #555; }
+svg { touch-action: pan-y; } .readout { min-height: 4.1em; } @media (min-width: 600px) { .readout { min-height: 2.7em; } }
+select { font-size: 1rem; padding: .5rem; max-width: 100%; }
+@media (max-width: 599px) { .top, .top tbody, .top tr { display: block; } .top tr:first-child { display: none; } .top tr { border: 1px solid #ccc; padding: .7rem; margin-bottom: .7rem; } .top td { display: inline; border: 0; padding: 0; overflow-wrap: anywhere; } .top td:first-child, .top td:last-child { display: block; } .top td:last-child { margin-top: .4rem; } .top td:nth-child(3)::before { content: " · "; } .top td:nth-child(4)::before { content: " · In KEV: "; } }
 </style>
 </head>
 <body>
 <h1>Vendor Risk Scorecard</h1>
-<input id="search" placeholder="Search for a vendor, for example microsoft" autocomplete="off">
+<input id="search" placeholder="Search 36,210 vendors" autocomplete="off">
 <div id="matches"></div>
 <div id="overview"></div>
 <div id="profile"></div>
@@ -68,6 +73,9 @@ function monthList() {
   return out;
 }
 
+search.addEventListener("focus", () => search.select());
+const chartWidth = () => document.getElementById("search").offsetWidth;
+const showYear = (month, W) => month.endsWith("-01") && (W >= 600 || Number(month.slice(0, 4)) % 2 === 0);
 function drawChart(monthly, box, field, color) {
   if (monthly.length === 0) {
     const p = document.createElement("p");
@@ -79,7 +87,7 @@ function drawChart(monthly, box, field, color) {
   const byMonth = {};
   monthly.forEach(r => { byMonth[r.month] = r; });
   const counts = months.map(mo => (byMonth[mo] ? byMonth[mo][field] : 0));
-  const W = 1080, H = 260, L = 40, B = 24, T = 10;
+  const W = chartWidth(), H = 260, L = 40, B = 24, T = 10;
   const top = Math.max(...counts, 1);
   const bw = (W - L) / months.length;
   const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: "100%" });
@@ -88,9 +96,9 @@ function drawChart(monthly, box, field, color) {
       svg.appendChild(svgEl("rect", { x: L + i * bw, y: T, width: bw, height: H - B - T, fill: "#e6e1d3" }));
     }
     const h = (c / top) * (H - B - T);
-    svg.appendChild(svgEl("rect", { x: L + i * bw, y: H - B - h, width: bw - 1, height: h, fill: color }));
-    if (months[i].endsWith("-01")) {
-      const t = svgEl("text", { x: L + i * bw, y: H - 8, "font-size": 11 });
+    svg.appendChild(svgEl("rect", { x: L + i * bw, y: H - B - h, width: bw * 0.85, height: h, fill: color }));
+    if (showYear(months[i], W)) {
+      const t = svgEl("text", { x: L + i * bw, y: H - 8, "font-size": 12 });
       t.textContent = months[i].slice(0, 4);
       svg.appendChild(t);
     }
@@ -103,19 +111,19 @@ function drawChart(monthly, box, field, color) {
     pts.push(x + "," + y);
   }
   svg.appendChild(svgEl("polyline", { points: pts.join(" "), fill: "none", stroke: "#222", "stroke-width": 1.5 }));
-  const lab = svgEl("text", { x: L + 6, y: T + 12, "font-size": 11 });
-  lab.textContent = "line = 6-month average (this month and the 5 before it)";
+  const lab = svgEl("text", { x: L + 6, y: T + 12, "font-size": 12 });
+  lab.textContent = "line = average of the last 6 months";
   svg.appendChild(lab);
-  const yl = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
+  const yl = svgEl("text", { x: 0, y: T + 10, "font-size": 12 });
   yl.textContent = top;
   svg.appendChild(yl);
     const info = document.createElement("p");
-  info.textContent = "Move the mouse over the chart for monthly numbers.";
+  info.className = "readout"; info.textContent = "Tap or point at the chart for monthly numbers.";
   const what = field === "cves" ? "CVEs" : "in KEV";
   const hl = svgEl("rect", { y: T, width: bw, height: H - B - T, fill: "none", stroke: "#222" });
   hl.style.display = "none";
   svg.appendChild(hl);
-  svg.addEventListener("mousemove", e => {
+  svg.addEventListener("pointermove", e => {
     const r = svg.getBoundingClientRect();
     const x = (e.clientX - r.left) * (W / r.width);
     const i = Math.floor((x - L) / bw);
@@ -127,7 +135,8 @@ function drawChart(monthly, box, field, color) {
     if (c) msg += " (NVD vendor data for " + Math.round(c.share * 100) + "% of that month's CVEs" + (c.incomplete ? ", so this month is understated" : "") + ")";
     info.textContent = msg;
   });
-  svg.addEventListener("mouseleave", () => { hl.style.display = "none"; });
+svg.addEventListener("pointerdown", e => svg.dispatchEvent(new PointerEvent("pointermove", e)));
+  svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hl.style.display = "none"; });
   box.appendChild(info);
   box.appendChild(svg);
   const cnote = document.createElement("p");
@@ -139,7 +148,7 @@ function drawTop(top, box) {
   const h = document.createElement("h3");
   h.textContent = "Top 10 CVEs (exploited first, then severity, then newest)";
   box.appendChild(h);
-  const t = document.createElement("table");
+  const t = document.createElement("table"); t.className = "top";
   const head = t.insertRow();
   ["CVE", "Published", "Severity", "In KEV", "Description"].forEach(name => {
     const th = document.createElement("th");
@@ -262,7 +271,7 @@ async function drawOverview() {
     ["own", "own_x", "Microsoft, own products", "#4a7ab5", null],
     ["azure_linux", "azure_linux_x", "Microsoft, Azure Linux (inherited)", "#c0602a", "6 3"],
   ];
-  const W = 1080, H = 300, L = 40, B = 24, T = 10;
+  const W = chartWidth(), H = 300, L = 40, B = 24, T = 10;
   const top = Math.max(...rows.flatMap(r => series.map(s => r[s[1]] ?? 0)), 1);
   const step = (W - L) / rows.length;
   const X = i => L + i * step + step / 2;
@@ -270,15 +279,15 @@ async function drawOverview() {
   const svg = svgEl("svg", { viewBox: "0 0 " + W + " " + H, width: "100%" });
 
   svg.appendChild(svgEl("line", { x1: L, x2: W, y1: Y(1), y2: Y(1), stroke: "#bbbbbb", "stroke-dasharray": "3 3" }));
-  const one = svgEl("text", { x: 0, y: Y(1) + 4, "font-size": 11 });
+  const one = svgEl("text", { x: 0, y: Y(1) + 4, "font-size": 12 });
   one.textContent = "1x";
   svg.appendChild(one);
-  const topLabel = svgEl("text", { x: 0, y: T + 10, "font-size": 11 });
+  const topLabel = svgEl("text", { x: 0, y: T + 10, "font-size": 12 });
   topLabel.textContent = Math.round(top) + "x";
   svg.appendChild(topLabel);
   rows.forEach((r, i) => {
-    if (r.month.endsWith("-01")) {
-      const t = svgEl("text", { x: L + i * step, y: H - 8, "font-size": 11 });
+    if (showYear(r.month, W)) {
+      const t = svgEl("text", { x: L + i * step, y: H - 8, "font-size": 12 });
       t.textContent = r.month.slice(0, 4);
       svg.appendChild(t);
     }
@@ -309,11 +318,11 @@ async function drawOverview() {
   });
 
   const info = document.createElement("p");
-  info.textContent = "Move the mouse over the chart for monthly numbers.";
+  info.className = "readout"; info.textContent = "Tap or point at the chart for monthly numbers.";
   const hl = svgEl("rect", { y: T, width: step, height: H - B - T, fill: "none", stroke: "#222" });
   hl.style.display = "none";
   svg.appendChild(hl);
-  svg.addEventListener("mousemove", e => {
+  svg.addEventListener("pointermove", e => {
     const r = svg.getBoundingClientRect();
     const i = Math.floor(((e.clientX - r.left) * (W / r.width) - L) / step);
     if (i < 0 || i >= rows.length) { hl.style.display = "none"; return; }
@@ -324,7 +333,8 @@ async function drawOverview() {
       s[2] + " " + (row[s[1]] === null ? "no data" : row[s[1]].toFixed(2) + "x (" + fmt(row[s[0]]) + " CVEs)")
     ).join("; ") + (row.month === "2026-12" ? ". The all-vendor total for this month is partial." : "");
   });
-  svg.addEventListener("mouseleave", () => { hl.style.display = "none"; });
+svg.addEventListener("pointerdown", e => svg.dispatchEvent(new PointerEvent("pointermove", e)));
+  svg.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") hl.style.display = "none"; });
   box.appendChild(info);
   box.appendChild(svg);
 
@@ -334,6 +344,7 @@ async function drawOverview() {
 }
 
 async function show(v) {
+  search.value = v.vendor;
   matches.innerHTML = "";
   document.getElementById("overview").hidden = true;
   const box = document.getElementById("profile");
