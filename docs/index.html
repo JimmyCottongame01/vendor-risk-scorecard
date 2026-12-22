@@ -74,6 +74,7 @@ function monthList() {
 }
 
 search.addEventListener("focus", () => search.select());
+let current = null;
 const chartWidth = () => document.getElementById("search").offsetWidth;
 const showYear = (month, W) => month.endsWith("-01") && (W >= 600 || Number(month.slice(0, 4)) % 2 === 0);
 function drawChart(monthly, box, field, color) {
@@ -344,6 +345,7 @@ svg.addEventListener("pointerdown", e => svg.dispatchEvent(new PointerEvent("poi
 }
 
 async function show(v) {
+  current = v;
   search.value = v.vendor;
   matches.innerHTML = "";
   document.getElementById("overview").hidden = true;
@@ -391,6 +393,16 @@ async function show(v) {
   drawCompare(v.vendor, box);
 }
 drawOverview();
+let lastWidth = chartWidth(), resizeTimer;
+window.addEventListener("resize", () => { clearTimeout(resizeTimer); resizeTimer = setTimeout(redraw, 200); });
+async function redraw() {
+  if (chartWidth() === lastWidth) return;
+  lastWidth = chartWidth();
+  const y = window.scrollY;
+  if (current) await show(current);
+  else { document.getElementById("overview").replaceChildren(); await drawOverview(); }
+  window.scrollTo(0, y);
+}
 </script>
 </body>
 </html>
